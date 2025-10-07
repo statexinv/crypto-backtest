@@ -8,6 +8,52 @@ from plotly.subplots import make_subplots
 from datetime import datetime
 
 
+def calculate_long_short_stats(trades_df):
+    """
+    Рассчитывает отдельную статистику для лонг и шорт позиций
+
+    Args:
+        trades_df: DataFrame со сделками
+
+    Returns:
+        dict с метриками для лонг и шорт позиций
+    """
+    if trades_df.empty or 'Size' not in trades_df.columns:
+        return None
+
+    # Разделяем на лонг и шорт
+    long_trades = trades_df[trades_df['Size'] > 0]
+    short_trades = trades_df[trades_df['Size'] < 0]
+
+    def calc_metrics(df):
+        if df.empty:
+            return {
+                'count': 0,
+                'win_rate': 0,
+                'avg_return': 0,
+                'total_return': 0,
+                'best': 0,
+                'worst': 0
+            }
+
+        returns = df['ReturnPct'] if 'ReturnPct' in df.columns else df['PnL'] / df['EntryPrice'] * 100
+        wins = returns > 0
+
+        return {
+            'count': len(df),
+            'win_rate': wins.sum() / len(df) * 100 if len(df) > 0 else 0,
+            'avg_return': returns.mean(),
+            'total_return': returns.sum(),
+            'best': returns.max(),
+            'worst': returns.min()
+        }
+
+    return {
+        'long': calc_metrics(long_trades),
+        'short': calc_metrics(short_trades)
+    }
+
+
 def export_results(stats, trades_df, filename='backtest_results'):
     """
     Экспорт результатов в CSV и Excel
@@ -166,8 +212,13 @@ def create_enhanced_report(stats, equity_curve, trades_df, data, strategy_name='
         row=4, col=1
     )
 
+    # Рассчитываем статистику лонг/шорт
+    long_short_stats = calculate_long_short_stats(trades_df)
+
     # Добавляем статистику в аннотации
     annotations = []
+
+    # Основная статистика
     stats_text = f"""
     <b>Ключевые метрики:</b><br>
     Return: {stats['Return [%]']:.2f}%<br>
@@ -181,6 +232,42 @@ def create_enhanced_report(stats, equity_curve, trades_df, data, strategy_name='
     Win Rate: {stats['Win Rate [%]']:.2f}%<br>
     Trades: {stats['# Trades']}<br>
     """
+
+    # Добавляем Long/Short статистику если есть
+    if long_short_stats:
+        long_stats = long_short_stats['long']
+        short_stats = long_short_stats['short']
+
+        long_short_text = f"""
+        <b>Long позиции:</b><br>
+        Trades: {long_stats['count']}<br>
+        Win Rate: {long_stats['win_rate']:.1f}%<br>
+        Avg Return: {long_stats['avg_return']:.2f}%<br>
+        Total Return: {long_stats['total_return']:.2f}%<br>
+        <br>
+        <b>Short позиции:</b><br>
+        Trades: {short_stats['count']}<br>
+        Win Rate: {short_stats['win_rate']:.1f}%<br>
+        Avg Return: {short_stats['avg_return']:.2f}%<br>
+        Total Return: {short_stats['total_return']:.2f}%<br>
+        """
+
+        # Добавляем вторую аннотацию для long/short
+        annotations.append(
+            dict(
+                text=long_short_text,
+                xref="paper", yref="paper",
+                x=0.98, y=0.98,
+                showarrow=False,
+                bgcolor="rgba(255, 255, 255, 0.8)",
+                bordercolor="black",
+                borderwidth=1,
+                font=dict(size=11),
+                align="left",
+                xanchor="right",
+                yanchor="top"
+            )
+        )
 
     annotations.append(
         dict(
@@ -230,5 +317,113 @@ def create_enhanced_report(stats, equity_curve, trades_df, data, strategy_name='
     html_file = f"{strategy_name}_report.html"
     fig.write_html(html_file)
     print(f"[OK] HTML отчет сохранен: {html_file}")
+
+    return html_file
+
+
+def create_trade_chart(trades_df, data, strategy_name='Strategy'):
+    """
+    Создание отдельного графика со свечами и сделками для детального анализа
+
+    Args:
+        trades_df: DataFrame со сделками
+        data: исходные данные OHLCV
+        strategy_name: название стратегии
+
+    Returns:
+        имя созданного HTML файла
+    """
+    print(f"\n[*] Создание графика сделок на свечах...")
+
+    # Создаем фигуру
+    fig = go.Figure()
+
+    # Добавляем японские свечи
+    fig.add_trace(
+        go.Candlestick(
+            x=data.index,
+            open=data['Open'],
+            high=data['High'],
+            low=data['Low'],
+            close=data['Close'],
+            name='Цена',
+            increasing_line_color='#26A69A',
+            decreasing_line_color='#EF5350'
+        )
+    )
+
+    # Добавляем маркеры сделок
+    if not trades_df.empty:
+        # Покупки (входы в лонг)
+        if 'EntryTime' in trades_df.columns:
+            entry_times = pd.to_datetime(trades_df['EntryTime'])
+            entry_prices = trades_df['EntryPrice'].values
+
+            fig.add_trace(
+                go.Scatter(
+                    x=entry_times,
+                    y=entry_prices,
+                    mode='markers',
+                    name='Вход (Buy)',
+                    marker=dict(
+                        symbol='triangle-up',
+                        size=15,
+                        color='green',
+                        line=dict(width=2, color='darkgreen')
+                    ),
+                    hovertemplate='<b>Вход</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
+                )
+            )
+
+        # Продажи (выходы из лонг)
+        if 'ExitTime' in trades_df.columns:
+            exit_times = pd.to_datetime(trades_df['ExitTime'])
+            exit_prices = trades_df['ExitPrice'].values
+
+            fig.add_trace(
+                go.Scatter(
+                    x=exit_times,
+                    y=exit_prices,
+                    mode='markers',
+                    name='Выход (Sell)',
+                    marker=dict(
+                        symbol='triangle-down',
+                        size=15,
+                        color='red',
+                        line=dict(width=2, color='darkred')
+                    ),
+                    hovertemplate='<b>Выход</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
+                )
+            )
+
+    # Настраиваем layout
+    fig.update_layout(
+        title=dict(
+            text=f'<b>{strategy_name} - Анализ сделок на японских свечах</b><br><sub>Период: {data.index[0].strftime("%Y-%m-%d")} - {data.index[-1].strftime("%Y-%m-%d")}</sub>',
+            x=0.5,
+            xanchor='center',
+            font=dict(size=18)
+        ),
+        xaxis_title='Дата',
+        yaxis_title='Цена ($)',
+        height=800,
+        template='plotly_white',
+        hovermode='x unified',
+        xaxis_rangeslider_visible=False,  # Убираем rangeslider для чистоты
+        legend=dict(
+            yanchor="top",
+            y=0.99,
+            xanchor="left",
+            x=0.01,
+            bgcolor="rgba(255, 255, 255, 0.8)",
+            bordercolor="black",
+            borderwidth=1
+        )
+    )
+
+    # Сохраняем HTML
+    html_file = f"{strategy_name}_trades_chart.html"
+    fig.write_html(html_file)
+    print(f"[OK] График сделок сохранен: {html_file}")
 
     return html_file

@@ -8,7 +8,7 @@ import pandas as pd
 from backtesting import Backtest, Strategy
 from backtesting.lib import crossover
 from backtesting.test import SMA
-from visualize import export_results, create_enhanced_report
+from visualize import export_results, create_enhanced_report, create_trade_chart
 
 
 def load_binance_data(symbol='BTC/USDT', timeframe='1h', limit=2000):
@@ -116,7 +116,16 @@ def run_backtest(data, strategy=MAcrossStrategy, cash=10000, commission=0.001):
         strategy_name=strategy_name
     )
 
-    print(f"\n[OK] Все готово! Откройте файл: {html_file}")
+    # Создаем отдельный график со свечами и сделками
+    trade_chart_file = create_trade_chart(
+        trades_df=trades_df,
+        data=data,
+        strategy_name=strategy_name
+    )
+
+    print(f"\n[OK] Все готово!")
+    print(f"    Основной отчет: {html_file}")
+    print(f"    График сделок: {trade_chart_file}")
 
     return stats
 
