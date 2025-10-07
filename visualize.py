@@ -159,37 +159,63 @@ def create_enhanced_report(stats, equity_curve, trades_df, data, strategy_name='
         row=3, col=1
     )
 
-    # Добавляем маркеры сделок
-    if not trades_df.empty:
-        # Покупки
-        if 'EntryTime' in trades_df.columns:
-            entry_times = pd.to_datetime(trades_df['EntryTime'])
-            entry_prices = trades_df['EntryPrice'].values
+    # Добавляем маркеры сделок с различением LONG и SHORT
+    if not trades_df.empty and 'Size' in trades_df.columns:
+        # Разделяем сделки на LONG и SHORT
+        long_trades = trades_df[trades_df['Size'] > 0]
+        short_trades = trades_df[trades_df['Size'] < 0]
 
+        # BUY (вход в LONG)
+        if len(long_trades) > 0 and 'EntryTime' in long_trades.columns:
             fig.add_trace(
                 go.Scatter(
-                    x=entry_times,
-                    y=entry_prices,
+                    x=pd.to_datetime(long_trades['EntryTime']),
+                    y=long_trades['EntryPrice'],
                     mode='markers',
-                    name='Вход (Buy)',
-                    marker=dict(symbol='triangle-up', size=12, color='green'),
+                    name='BUY (вход LONG)',
+                    marker=dict(symbol='triangle-up', size=15, color='green', line=dict(width=2, color='darkgreen')),
                     showlegend=True
                 ),
                 row=3, col=1
             )
 
-        # Продажи
-        if 'ExitTime' in trades_df.columns:
-            exit_times = pd.to_datetime(trades_df['ExitTime'])
-            exit_prices = trades_df['ExitPrice'].values
-
+        # SHORT (вход в SHORT)
+        if len(short_trades) > 0 and 'EntryTime' in short_trades.columns:
             fig.add_trace(
                 go.Scatter(
-                    x=exit_times,
-                    y=exit_prices,
+                    x=pd.to_datetime(short_trades['EntryTime']),
+                    y=short_trades['EntryPrice'],
                     mode='markers',
-                    name='Выход (Sell)',
-                    marker=dict(symbol='triangle-down', size=12, color='red'),
+                    name='SHORT (вход SHORT)',
+                    marker=dict(symbol='triangle-down', size=15, color='orange', line=dict(width=2, color='darkorange')),
+                    showlegend=True
+                ),
+                row=3, col=1
+            )
+
+        # SELL (выход из LONG)
+        if len(long_trades) > 0 and 'ExitTime' in long_trades.columns:
+            fig.add_trace(
+                go.Scatter(
+                    x=pd.to_datetime(long_trades['ExitTime']),
+                    y=long_trades['ExitPrice'],
+                    mode='markers',
+                    name='SELL (выход LONG)',
+                    marker=dict(symbol='triangle-down', size=15, color='red', line=dict(width=2, color='darkred')),
+                    showlegend=True
+                ),
+                row=3, col=1
+            )
+
+        # COVER (выход из SHORT)
+        if len(short_trades) > 0 and 'ExitTime' in short_trades.columns:
+            fig.add_trace(
+                go.Scatter(
+                    x=pd.to_datetime(short_trades['ExitTime']),
+                    y=short_trades['ExitPrice'],
+                    mode='markers',
+                    name='COVER (выход SHORT)',
+                    marker=dict(symbol='triangle-up', size=15, color='blue', line=dict(width=2, color='darkblue')),
                     showlegend=True
                 ),
                 row=3, col=1
@@ -352,47 +378,81 @@ def create_trade_chart(trades_df, data, strategy_name='Strategy'):
         )
     )
 
-    # Добавляем маркеры сделок
-    if not trades_df.empty:
-        # Покупки (входы в лонг)
-        if 'EntryTime' in trades_df.columns:
-            entry_times = pd.to_datetime(trades_df['EntryTime'])
-            entry_prices = trades_df['EntryPrice'].values
+    # Добавляем маркеры сделок с различением LONG и SHORT
+    if not trades_df.empty and 'Size' in trades_df.columns:
+        # Разделяем сделки на LONG и SHORT
+        long_trades = trades_df[trades_df['Size'] > 0]
+        short_trades = trades_df[trades_df['Size'] < 0]
 
+        # BUY (вход в LONG)
+        if len(long_trades) > 0 and 'EntryTime' in long_trades.columns:
             fig.add_trace(
                 go.Scatter(
-                    x=entry_times,
-                    y=entry_prices,
+                    x=pd.to_datetime(long_trades['EntryTime']),
+                    y=long_trades['EntryPrice'],
                     mode='markers',
-                    name='Вход (Buy)',
+                    name='BUY (вход LONG)',
                     marker=dict(
                         symbol='triangle-up',
-                        size=15,
+                        size=18,
                         color='green',
                         line=dict(width=2, color='darkgreen')
                     ),
-                    hovertemplate='<b>Вход</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
+                    hovertemplate='<b>BUY (вход LONG)</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
                 )
             )
 
-        # Продажи (выходы из лонг)
-        if 'ExitTime' in trades_df.columns:
-            exit_times = pd.to_datetime(trades_df['ExitTime'])
-            exit_prices = trades_df['ExitPrice'].values
-
+        # SHORT (вход в SHORT)
+        if len(short_trades) > 0 and 'EntryTime' in short_trades.columns:
             fig.add_trace(
                 go.Scatter(
-                    x=exit_times,
-                    y=exit_prices,
+                    x=pd.to_datetime(short_trades['EntryTime']),
+                    y=short_trades['EntryPrice'],
                     mode='markers',
-                    name='Выход (Sell)',
+                    name='SHORT (вход SHORT)',
                     marker=dict(
                         symbol='triangle-down',
-                        size=15,
+                        size=18,
+                        color='orange',
+                        line=dict(width=2, color='darkorange')
+                    ),
+                    hovertemplate='<b>SHORT (вход SHORT)</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
+                )
+            )
+
+        # SELL (выход из LONG)
+        if len(long_trades) > 0 and 'ExitTime' in long_trades.columns:
+            fig.add_trace(
+                go.Scatter(
+                    x=pd.to_datetime(long_trades['ExitTime']),
+                    y=long_trades['ExitPrice'],
+                    mode='markers',
+                    name='SELL (выход LONG)',
+                    marker=dict(
+                        symbol='triangle-down',
+                        size=18,
                         color='red',
                         line=dict(width=2, color='darkred')
                     ),
-                    hovertemplate='<b>Выход</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
+                    hovertemplate='<b>SELL (выход LONG)</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
+                )
+            )
+
+        # COVER (выход из SHORT)
+        if len(short_trades) > 0 and 'ExitTime' in short_trades.columns:
+            fig.add_trace(
+                go.Scatter(
+                    x=pd.to_datetime(short_trades['ExitTime']),
+                    y=short_trades['ExitPrice'],
+                    mode='markers',
+                    name='COVER (выход SHORT)',
+                    marker=dict(
+                        symbol='triangle-up',
+                        size=18,
+                        color='blue',
+                        line=dict(width=2, color='darkblue')
+                    ),
+                    hovertemplate='<b>COVER (выход SHORT)</b><br>Цена: %{y:.2f}<br>Время: %{x}<extra></extra>'
                 )
             )
 
@@ -409,7 +469,7 @@ def create_trade_chart(trades_df, data, strategy_name='Strategy'):
         height=800,
         template='plotly_white',
         hovermode='x unified',
-        xaxis_rangeslider_visible=False,  # Убираем rangeslider для чистоты
+        xaxis_rangeslider_visible=False,
         legend=dict(
             yanchor="top",
             y=0.99,
@@ -425,5 +485,176 @@ def create_trade_chart(trades_df, data, strategy_name='Strategy'):
     html_file = f"{strategy_name}_trades_chart.html"
     fig.write_html(html_file)
     print(f"[OK] График сделок сохранен: {html_file}")
+
+    return html_file
+
+
+def create_duplet_pattern_chart(data, patterns, strategy_name='DupletStrategy'):
+    """
+    Создание детального графика с визуализацией всех фаз паттерна "Дуплет"
+
+    Args:
+        data: исходные данные OHLCV
+        patterns: список паттернов со всеми фазами
+        strategy_name: название стратегии
+
+    Returns:
+        имя созданного HTML файла
+    """
+    print(f"\n[*] Создание детального графика паттернов Дуплет...")
+
+    # Создаем фигуру
+    fig = go.Figure()
+
+    # Добавляем японские свечи
+    fig.add_trace(
+        go.Candlestick(
+            x=data.index,
+            open=data['Open'],
+            high=data['High'],
+            low=data['Low'],
+            close=data['Close'],
+            name='Цена',
+            increasing_line_color='#26A69A',
+            decreasing_line_color='#EF5350'
+        )
+    )
+
+    # Добавляем маркеры для каждого паттерна
+    for i, pattern in enumerate(patterns, 1):
+        pattern_num = i
+
+        # Получаем timestamp для каждой фазы
+        wave1_start_time = data.index[pattern['wave1_start_bar'] - 1]
+        wave1_end_time = data.index[pattern['wave1_end_bar'] - 1]
+        corr1_time = data.index[pattern['corr1_bar'] - 1]
+        wave2_start_time = data.index[pattern['wave2_start_bar'] - 1]
+        wave2_end_time = data.index[pattern['wave2_end_bar'] - 1]
+        corr2_time = data.index[pattern['corr2_bar'] - 1]
+        entry_time = data.index[pattern['entry_bar'] - 1] if pattern['entry_bar'] <= len(data) else data.index[-1]
+
+        # Маркер 1: Начало волны 1
+        fig.add_trace(
+            go.Scatter(
+                x=[wave1_start_time],
+                y=[pattern['wave1_start_low']],
+                mode='markers+text',
+                name=f'Паттерн #{pattern_num}',
+                marker=dict(symbol='circle', size=15, color='blue', line=dict(width=2, color='darkblue')),
+                text=['1'],
+                textposition='top center',
+                textfont=dict(size=14, color='white', family='Arial Black'),
+                hovertemplate=f'<b>Паттерн #{pattern_num}: Волна 1 старт</b><br>Цена: %{{y:.2f}}<br>Время: %{{x}}<extra></extra>',
+                showlegend=(i == 1)
+            )
+        )
+
+        # Маркер 2: Коррекция 1
+        fig.add_trace(
+            go.Scatter(
+                x=[corr1_time],
+                y=[pattern['corr1_close']],
+                mode='markers+text',
+                name=f'Паттерн #{pattern_num}',
+                marker=dict(symbol='circle', size=15, color='orange', line=dict(width=2, color='darkorange')),
+                text=['2'],
+                textposition='top center',
+                textfont=dict(size=14, color='white', family='Arial Black'),
+                hovertemplate=f'<b>Паттерн #{pattern_num}: Коррекция 1</b><br>Цена: %{{y:.2f}}<br>Время: %{{x}}<extra></extra>',
+                showlegend=False
+            )
+        )
+
+        # Маркер 3: Начало волны 2
+        fig.add_trace(
+            go.Scatter(
+                x=[wave2_start_time],
+                y=[pattern['wave2_start_low']],
+                mode='markers+text',
+                name=f'Паттерн #{pattern_num}',
+                marker=dict(symbol='circle', size=15, color='purple', line=dict(width=2, color='indigo')),
+                text=['3'],
+                textposition='top center',
+                textfont=dict(size=14, color='white', family='Arial Black'),
+                hovertemplate=f'<b>Паттерн #{pattern_num}: Волна 2 старт</b><br>Цена: %{{y:.2f}}<br>Время: %{{x}}<extra></extra>',
+                showlegend=False
+            )
+        )
+
+        # Маркер 4: Конец волны 2 (максимум)
+        fig.add_trace(
+            go.Scatter(
+                x=[wave2_end_time],
+                y=[pattern['wave2_max_high']],
+                mode='markers+text',
+                name=f'Паттерн #{pattern_num}',
+                marker=dict(symbol='circle', size=15, color='green', line=dict(width=2, color='darkgreen')),
+                text=['4'],
+                textposition='top center',
+                textfont=dict(size=14, color='white', family='Arial Black'),
+                hovertemplate=f'<b>Паттерн #{pattern_num}: Волна 2 пик</b><br>Цена: %{{y:.2f}}<br>Время: %{{x}}<extra></extra>',
+                showlegend=False
+            )
+        )
+
+        # Маркер 5: Коррекция 2
+        fig.add_trace(
+            go.Scatter(
+                x=[corr2_time],
+                y=[pattern['corr2_close']],
+                mode='markers+text',
+                name=f'Паттерн #{pattern_num}',
+                marker=dict(symbol='circle', size=15, color='red', line=dict(width=2, color='darkred')),
+                text=['5'],
+                textposition='top center',
+                textfont=dict(size=14, color='white', family='Arial Black'),
+                hovertemplate=f'<b>Паттерн #{pattern_num}: Коррекция 2</b><br>Цена: %{{y:.2f}}<br>Время: %{{x}}<extra></extra>',
+                showlegend=False
+            )
+        )
+
+        # Стрелка: Точка входа
+        entry_price = data.loc[entry_time, 'Open']
+        fig.add_trace(
+            go.Scatter(
+                x=[entry_time],
+                y=[entry_price],
+                mode='markers',
+                name=f'Паттерн #{pattern_num}',
+                marker=dict(symbol='arrow-up', size=20, color='red', line=dict(width=3, color='darkred')),
+                hovertemplate=f'<b>Паттерн #{pattern_num}: ВХОД</b><br>Цена: %{{y:.2f}}<br>Время: %{{x}}<extra></extra>',
+                showlegend=False
+            )
+        )
+
+    # Настраиваем layout
+    fig.update_layout(
+        title=dict(
+            text=f'<b>{strategy_name} - Детальная визуализация паттернов "Дуплет"</b><br><sub>Период: {data.index[0].strftime("%Y-%m-%d")} - {data.index[-1].strftime("%Y-%m-%d")}</sub><br><sub>1=Волна1 старт | 2=Коррекция1 | 3=Волна2 старт | 4=Волна2 пик | 5=Коррекция2 | ↑=Вход</sub>',
+            x=0.5,
+            xanchor='center',
+            font=dict(size=16)
+        ),
+        xaxis_title='Дата',
+        yaxis_title='Цена ($)',
+        height=900,
+        template='plotly_white',
+        hovermode='closest',
+        xaxis_rangeslider_visible=False,
+        legend=dict(
+            yanchor="top",
+            y=0.99,
+            xanchor="left",
+            x=0.01,
+            bgcolor="rgba(255, 255, 255, 0.8)",
+            bordercolor="black",
+            borderwidth=1
+        )
+    )
+
+    # Сохраняем HTML
+    html_file = f"{strategy_name}_pattern_details.html"
+    fig.write_html(html_file)
+    print(f"[OK] Детальный график паттернов сохранен: {html_file}")
 
     return html_file
